@@ -1,0 +1,5 @@
+post_id,account_id,platform,posted_at,post_type,caption,campaign_id
+PST0000001,AC001,IG,2024-10-25T19:00:00,Reel,Festive drop is here #Festive #tech,CMP001
+PST0000002,AC001,insta,2024-10-26T09:00:00,Image,Morning update #tech,
+PST0000003,AC002,Twitter,2024-10-27T19:00:00,Text,Price drop alert #sale #food,
+PST0000004,AC999,X,2024-10-27T19:00:00,Text,Orphan post,

@@ -1,0 +1,10 @@
+<?xml version='1.0' encoding='utf-8'?>
+<records>
+  <record><term>love</term><polarity>1</polarity><weight>1.0</weight><is_toxic>False</is_toxic></record>
+  <record><term>great</term><polarity>1</polarity><weight>0.8</weight><is_toxic>False</is_toxic></record>
+  <record><term>😍</term><polarity>1</polarity><weight>1.0</weight><is_toxic>False</is_toxic></record>
+  <record><term>terrible</term><polarity>-1</polarity><weight>1.0</weight><is_toxic>False</is_toxic></record>
+  <record><term>boring</term><polarity>-1</polarity><weight>0.6</weight><is_toxic>False</is_toxic></record>
+  <record><term>idiot</term><polarity>-1</polarity><weight>1.0</weight><is_toxic>True</is_toxic></record>
+  <record><term>meh</term><polarity>0</polarity><weight>0.5</weight><is_toxic>False</is_toxic></record>
+</records>

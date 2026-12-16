@@ -1,0 +1,4 @@
+[
+  {"account_id": "AC001", "handle": "@brand_1", "platform": "Instagram", "followers": 10000, "category": "Tech", "country": "IN"},
+  {"account_id": "AC002", "handle": "@brand_2", "platform": "X", "followers": 5000, "category": "Food", "country": "US"}
+]
