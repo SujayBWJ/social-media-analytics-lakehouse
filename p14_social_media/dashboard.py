@@ -4,54 +4,70 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from common.charts import new_fig, save, sns
+from common.charts import plt, save
 from common.medallion import read_gold
 
 
 def dashboard(layers):
-    """Generate PNG charts from Gold tables and return their file paths."""
+    """Generate PNG charts from Gold DataFrames using repository-taught plotting concepts."""
     charts = []
 
-    # 1. Content type summary
+    # 1. Average views by content type (Gold: content_type_summary)
     content_df = read_gold(layers, "content_type_summary")
     if len(content_df) > 0:
-        fig, ax = new_fig(8, 4.5)
-        sns.barplot(data=content_df, x="post_type", y="avg_views", ax=ax)
-        ax.set_title("Average Views by Content Type")
-        ax.set_xlabel("Post Type")
-        ax.set_ylabel("Average Views")
+        fig = plt.figure(figsize=(8, 4.5))
+        plt.bar(content_df["post_type"], content_df["avg_views"], color="orange", edgecolor="green")
+        plt.title("Average Views by Content Type")
+        plt.xlabel("Post Type")
+        plt.ylabel("Average Views")
         charts.append(save(fig, layers, "content_type_views"))
 
-    # 2. Best time to post (weekday x hour)
+    # 2. Average engagement rate by hour (Gold: best_time_to_post)
     time_df = read_gold(layers, "best_time_to_post")
     if len(time_df) > 0:
-        pivot = time_df.pivot(index="weekday", columns="hour", values="avg_engagement_rate_pct")
-        fig, ax = new_fig(11, 4.5)
-        sns.heatmap(pivot, cmap="YlGnBu", ax=ax)
-        ax.set_title("Average Engagement Rate (%) by Weekday and Hour")
-        ax.set_xlabel("Hour of Day")
-        ax.set_ylabel("Weekday")
+        hourly = time_df.groupby("hour", as_index=False)["avg_engagement_rate_pct"].mean()
+        fig = plt.figure(figsize=(8, 4.5))
+        plt.plot(
+            hourly["hour"],
+            hourly["avg_engagement_rate_pct"],
+            color="red",
+            marker="o",
+            linestyle="--",
+            linewidth=2,
+            markersize=8,
+        )
+        plt.title("Average Engagement Rate by Hour")
+        plt.xlabel("Hour")
+        plt.ylabel("Average Engagement Rate (%)")
         charts.append(save(fig, layers, "best_time_heatmap"))
 
-    # 3. Top hashtags by total engagements
+    # 3. Top hashtags by engagements (Gold: hashtag_performance)
     hashtag_df = read_gold(layers, "hashtag_performance").head(10)
     if len(hashtag_df) > 0:
-        fig, ax = new_fig(8, 4.5)
-        sns.barplot(data=hashtag_df, y="hashtag", x="total_engagements", ax=ax)
-        ax.set_title("Top Hashtags by Total Engagements")
-        ax.set_xlabel("Total Engagements")
-        ax.set_ylabel("Hashtag")
+        fig = plt.figure(figsize=(8, 4.5))
+        plt.barh(hashtag_df["hashtag"], hashtag_df["total_engagements"], color="orange", edgecolor="green")
+        plt.title("Top Hashtags by Total Engagements")
+        plt.xlabel("Total Engagements")
+        plt.ylabel("Hashtag")
         charts.append(save(fig, layers, "hashtag_performance"))
 
-    # 4. Campaign ROI (Cost per Engagement)
-    camp_df = read_gold(layers, "campaign_roi").dropna(subset=["cost_per_engagement_inr"]).head(10)
-    if len(camp_df) > 0:
-        fig, ax = new_fig(9, 4.5)
-        sns.barplot(data=camp_df, x="campaign_name", y="cost_per_engagement_inr", ax=ax)
-        ax.set_title("Campaign Cost per Engagement (INR)")
-        ax.set_xlabel("Campaign")
-        ax.set_ylabel("Cost per Engagement (INR)")
-        ax.tick_params(axis="x", rotation=30)
-        charts.append(save(fig, layers, "campaign_roi"))
+    # 4. Campaign cost histogram and box plot (Gold: campaign_roi)
+    camp_df = read_gold(layers, "campaign_roi")
+    costs = camp_df["cost_per_engagement_inr"].dropna() if len(camp_df) > 0 else []
+    if len(costs) == 0:
+        costs = [0]
 
+    fig = plt.figure(figsize=(10, 6))
+    plt.subplot(1, 2, 1)
+    plt.hist(costs, bins=4, edgecolor="black")
+    plt.title("Campaign Cost Distribution")
+    plt.xlabel("Cost per Engagement (INR)")
+    plt.ylabel("Frequency")
+
+    plt.subplot(1, 2, 2)
+    plt.boxplot(costs)
+    plt.title("Campaign Cost Box Plot")
+    plt.tight_layout()
+
+    charts.append(save(fig, layers, "campaign_roi"))
     return charts
