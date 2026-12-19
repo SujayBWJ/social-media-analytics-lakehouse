@@ -1,6 +1,6 @@
 ﻿# Python Notes
 
-# I made these notes while listening to the classes and the project strictly follows the concepts mentioned in these notes and does not deviate from it
+# I made these notes while listening to the classes. Projects should mainly use the concepts covered here; shared/reusable project framework code may introduce a few additional standard Python, Pandas, or plotting concepts.
 
 
 
@@ -867,7 +867,7 @@ print(daily_trip_durations)
 - for required libraries, refer to requirements.txt, pip install -r [path of requirements.txt]
 - -r means --requirements, which tells pip that install all the packages mentioned in this req file
 - pytest is mandatory, every testcase must pass
-- store every layer result in parquet file format only
+- store project layer results in Parquet; the shared Gold publisher may also write convenient CSV copies of Gold tables
 - dashboard, pipeline and run_pipeline will have the actual code
 - we need to maintain a test file and perform tests
 - we need to maintain bronze silver and gold files which serve their specific purposes of data cleaning and processing
@@ -879,5 +879,216 @@ print(daily_trip_durations)
 
 ex: select count(*) from students; will give me the count of all students
 ex: select count(*) from students groupby department; will give me count of students for individual departements separately
+
+
+# Matplotlib
+
+- Matplotlib is used for drawing charts and visualizations. The usual import is `import matplotlib.pyplot as plt`.
+- `plt.plot()` creates a line chart.
+- `plt.bar()` creates a vertical bar chart.
+- `plt.barh()` creates a horizontal bar chart.
+- `plt.scatter()` creates a scatter plot.
+- `plt.hist()` creates a histogram.
+- `plt.boxplot()` creates a box plot.
+- `plt.pie()` creates a pie chart.
+- `plt.title()`, `plt.xlabel()`, `plt.ylabel()`, `plt.legend()`, and `plt.grid()` add labels and presentation details.
+
+```python
+months = ["Jan", "Feb", "Mar"]
+sales = [1200, 1800, 1500]
+
+plt.plot(months, sales, color="red", marker="o",
+         linestyle="--", linewidth=2, markersize=8)
+plt.title("Sales Analysis")
+plt.xlabel("Month")
+plt.ylabel("Sales")
+plt.show()
+```
+
+`plt.figure(figsize=(width, height))` sets a chart size. `plt.subplot(rows, columns, position)` creates multiple chart areas in one figure, and `plt.tight_layout()` improves spacing.
+
+```python
+plt.figure(figsize=(10, 6))
+
+plt.subplot(1, 2, 1)
+plt.plot(months, sales)
+plt.title("Line Graph")
+
+plt.subplot(1, 2, 2)
+plt.bar(months, sales)
+plt.title("Bar Graph")
+
+plt.tight_layout()
+plt.show()
+```
+
+Histograms group values into bins. `bins` controls the number of buckets and `edgecolor="black"` adds borders:
+
+```python
+plt.hist(sales, bins=4, edgecolor="black")
+```
+
+A box plot summarizes quartiles and can show unusually distant values (outliers). The exact marker convention is handled by Matplotlib:
+
+```python
+ages = [25, 34, 30, 30, 45, 44, 56, 34, 65, 33, 34, 56]
+plt.boxplot(ages)
+plt.show()
+```
+
+For grouped bars, NumPy can calculate positions:
+
+```python
+import numpy as np
+
+x = np.arange(len(months))
+width = 0.25
+
+plt.bar(x - width, sales_2024, width, label="2024")
+plt.bar(x, sales_2025, width, label="2025")
+plt.bar(x + width, sales_2026, width, label="2026")
+plt.xticks(x, months)
+plt.legend()
+```
+
+Use `plt.savefig("filename.png")` to save a figure and `plt.show()` to display it interactively. Project dashboards may use Matplotlib's non-interactive `Agg` backend so charts run in environments without windows.
+
+# Project structure and medallion concepts
+
+A P14-style project can use separate modules:
+
+- `generate_data.py`: creates realistic or synthetic raw/landing data.
+- `bronze.py`: ingests source files and preserves raw values plus audit/lineage columns.
+- `silver.py`: casts, standardizes, deduplicates, validates, and quarantines records.
+- `gold.py`: creates business-ready aggregates and KPIs.
+- `pipeline.py`: re-exports or coordinates the modular Bronze/Silver/Gold functions.
+- `run_pipeline.py`: provides the command-line entry point.
+- `dashboard.py`: reads Gold tables and creates charts.
+- `tests/`: verifies individual functions, data-quality rules, and the end-to-end pipeline.
+
+## Landing, Bronze, Silver, quarantine, and Gold
+
+- **Landing**: raw delivered data in source formats.
+- **Bronze**: ingested raw data with normalized column names and audit fields such as `_source_file`, `_ingested_at`, and `_batch_id`.
+- **Silver**: typed and cleaned data that passes project validation rules.
+- **Quarantine**: records that fail one or more Silver rules, with an added reject reason.
+- **Gold**: business-level tables/KPIs intended for reporting or dashboards.
+
+Bronze should not immediately become the final trusted dataset. Silver validation and referential checks protect downstream Gold calculations.
+
+## Shared project helpers
+
+A `common/` package can centralize reusable code:
+
+- `common/io.py`: discovers formats and reads CSV, TSV, PSV, JSON/JSONL, XML, Excel, and Parquet.
+- `common/medallion.py`: defines layer paths and helpers for ingestion, casting, deduplication, Silver/Gold reads/writes, reports, and quarantine.
+- `common/runner.py`: handles command-line arguments and orchestrates landing -> Bronze -> Silver -> Gold -> dashboard.
+- `common/charts.py`: manages a non-interactive Matplotlib backend and saves chart files.
+- `common/datagen.py`: provides shared synthetic-data and dirty-data generation helpers.
+
+Centralizing these behaviors reduces duplicated I/O code across projects.
+
+## `Layers` and paths
+
+A dataclass can represent all project layer locations:
+
+```python
+layers = Layers(project_dir / "data", landing_dir=project_dir / "sample_data")
+```
+
+Properties on `Layers` can derive `landing`, `bronze`, `silver`, `quarantine`, `gold`, and `reports`. This makes layer code independent from a particular absolute path.
+
+## Pandas transformations used in projects
+
+Useful patterns include:
+
+```python
+df["platform"] = standardize(df["platform"], PLATFORM_MAP)
+df["term"] = df["term"].astype("string").str.strip().str.lower()
+df["hashtags"] = [extract_hashtags(value) for value in df["caption"]]
+```
+
+- `astype("string")` creates Pandas string values.
+- `.str.strip()` removes surrounding whitespace.
+- `.str.lower()` normalizes text.
+- A list comprehension can apply a custom Python function row-by-row.
+
+## Data validation and quarantine
+
+A rule can be expressed as a Boolean Pandas Series:
+
+```python
+rules = {
+    "has_id": df["id"].notna(),
+    "positive_value": df["value"].notna() & (df["value"] > 0),
+}
+```
+
+`&` combines Boolean masks element-by-element. `.notna()` finds non-null values. Data that fails rules can be written to quarantine with an added `_reject_reason`.
+
+For cumulative metrics, a running maximum can help detect decreases:
+
+```python
+running_max = df.groupby("post_id")["views"].cummax()
+valid = df["views"].isna() | (df["views"] >= running_max)
+```
+
+The P14 implementation sorts snapshots and checks all metrics, but the main idea is that later values in a monotonic cumulative series should not drop below the running maximum.
+
+## Grouping and aggregation
+
+Pandas `groupby()` implements grouped analytics:
+
+```python
+summary = df.groupby("post_type", as_index=False).agg(
+    post_count=("post_id", "count"),
+    avg_views=("views", "mean"),
+)
+```
+
+The named aggregation syntax creates output columns. This is the Pandas equivalent of SQL `GROUP BY`.
+
+## Parquet and CSV project outputs
+
+Parquet is preferred for project/lakehouse layer storage because it is columnar and preserves typed data efficiently:
+
+```python
+df.to_parquet(path, index=False)
+df = pd.read_parquet(path)
+```
+
+The shared P14 project stores layers in Parquet. The shared Gold publisher also writes CSV copies of Gold tables for easier BI-tool access/exchange. Project guidance should say "layer outputs are stored in Parquet (Gold also has CSV copies)" rather than "all project output can only be Parquet".
+
+## Command-line project runner
+
+`argparse.ArgumentParser` can expose pipeline options:
+
+```console
+python p14_social_media/run_pipeline.py --sample
+python p14_social_media/run_pipeline.py --generate --target-mb 100
+python p14_social_media/run_pipeline.py --sample --skip-charts
+```
+
+Common P14 options include `--sample`, `--generate`, `--target-mb`, and `--skip-charts`.
+
+## Testing project modules
+
+Pytest can test pure functions, individual layers, and the full pipeline:
+
+- Unit tests call a function with small DataFrames or values.
+- Golden tests compare sample-run counts, quarantine reasons, and known KPI values.
+- End-to-end tests run generated data through Bronze, Silver, Gold, and dashboard.
+- Parametrized tests run the same test logic with several inputs.
+
+```python
+@pytest.mark.parametrize(
+    "text,expected",
+    [("No hashtags", ""), ("#AI #ai", "#ai")],
+)
+def test_extract_hashtags(text, expected):
+    assert extract_hashtags(text) == expected
+```
+
+Use `tmp_path` for isolated output directories so tests do not overwrite real project data.
 
 
